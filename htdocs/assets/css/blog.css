@@ -1397,9 +1397,14 @@
     bottom: 8px;
     width: calc(100% - 16px);
     grid-template-columns: minmax(0, 1fr) auto auto;
-    height: 56px;
+    height: 54px;
     padding: 6px 10px;
     gap: 8px;
+  }
+  .mini-player #btn-prev,
+  .mini-player #btn-fav-current,
+  .mini-player #btn-open-kg-search {
+    display: none;
   }
   .mini-player.is-collapsed {
     left: auto;

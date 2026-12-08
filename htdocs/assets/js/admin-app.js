@@ -199,7 +199,7 @@
     stage.innerHTML = `
       <section class="hud-card" style="padding:18px 20px;">
         <div class="editor-topbar">
-          <input id="ed-title" class="input-field" style="flex:1;min-width:220px;font-weight:700;" placeholder="输入文章标题..." value="${BlogAPI.escapeHtml(cur.title)}">
+          <input id="ed-title" class="input-field editor-title-input" placeholder="输入文章标题..." value="${BlogAPI.escapeHtml(cur.title)}">
           <button class="btn" id="btn-new-post">+ 新建文章</button>
           <button class="btn" id="btn-save-draft">存为草稿</button>
           <button class="btn btn-primary" id="btn-publish-post">发布文章</button>
@@ -209,9 +209,9 @@
           <input id="ed-category" class="input-field" placeholder="分类（如：技术分享）" value="${BlogAPI.escapeHtml(cur.category || '')}">
           <input id="ed-tags" class="input-field" placeholder="标签（逗号分隔：PHP, Linux）" value="${BlogAPI.escapeHtml(tagText)}">
           <input id="ed-slug" class="input-field mono" placeholder="自定义 Slug（留空自动生成）" value="${BlogAPI.escapeHtml(cur.slug || '')}">
-          <div style="display:flex;gap:6px;align-items:center;">
-            <input id="ed-cover" class="input-field mono" placeholder="封面 URL 或点击上传" value="${BlogAPI.escapeHtml(cur.cover_url || '')}">
-            <label class="btn" style="cursor:pointer;">上传<input type="file" id="ed-cover-file" accept="image/*" hidden></label>
+          <div style="display:flex;gap:6px;align-items:center;min-width:0;">
+            <input id="ed-cover" class="input-field mono" style="flex:1;min-width:0;" placeholder="封面 URL 或点击上传" value="${BlogAPI.escapeHtml(cur.cover_url || '')}">
+            <label class="btn" style="cursor:pointer;flex-shrink:0;">上传<input type="file" id="ed-cover-file" accept="image/*" hidden></label>
           </div>
           <label style="display:inline-flex;align-items:center;gap:8px;font-size:13px;padding:0 6px;">
             <input type="checkbox" id="ed-pinned" ${cur.is_pinned ? 'checked' : ''} style="accent-color:var(--accent);"> 设为首页置顶档案
@@ -432,9 +432,9 @@
               </div>
             </div>
             <div class="form-group"><label class="form-label">六边形头像（上传或 URL）</label>
-              <div style="display:flex;gap:8px;">
-                <input id="st-avatar" class="input-field mono" value="${BlogAPI.escapeHtml(p.avatar_url || '')}">
-                <label class="btn" style="cursor:pointer;">上传<input type="file" id="st-avatar-file" accept="image/*" hidden></label>
+              <div style="display:flex;gap:8px;min-width:0;">
+                <input id="st-avatar" class="input-field mono" style="flex:1;min-width:0;" value="${BlogAPI.escapeHtml(p.avatar_url || '')}">
+                <label class="btn" style="cursor:pointer;flex-shrink:0;">上传<input type="file" id="st-avatar-file" accept="image/*" hidden></label>
               </div>
             </div>
             <div class="form-group"><label class="form-label">建站日期（用于计算运行天数）</label><input id="st-launch" type="date" class="input-field mono" value="${BlogAPI.escapeHtml(settings.site_launch_date || '2024-12-01')}"></div>
