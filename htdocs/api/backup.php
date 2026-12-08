@@ -292,6 +292,7 @@ try {
     header('X-Backup-Log-Id: ' . $backupLogId);
     header('X-Backup-Sha256: ' . $sha256);
 
+    $sentBytes = 0;
     $stream = fopen($tmpZip, 'rb');
     if ($stream !== false) {
         while (!feof($stream)) {
@@ -299,6 +300,7 @@ try {
             if ($chunk === false) {
                 break;
             }
+            $sentBytes += strlen($chunk);
             echo $chunk;
             flush();
             if (connection_aborted() !== 0) {
@@ -307,6 +309,7 @@ try {
         }
         fclose($stream);
     }
+    record_traffic_bytes(0, $sentBytes, 'backup');
 
     // 流结束主动立即清理（shutdown 钩子作为二次双保险）
     if (is_file($tmpZip)) {

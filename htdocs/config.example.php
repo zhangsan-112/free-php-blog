@@ -34,11 +34,13 @@ return [
 
     'limits' => [
         // 免费主机总磁盘空间配额：5 GB
-        'disk_quota_bytes' => 5 * 1024 * 1024 * 1024,
+        'disk_quota_bytes'    => 5 * 1024 * 1024 * 1024,
+        // 免费主机每月总流量配额默认：50 GB（可在后台 [05] 随时调整）
+        'traffic_quota_bytes' => 50 * 1024 * 1024 * 1024,
         // 免费主机单文件上传红线：8 MB
-        'max_upload_bytes' => 8 * 1024 * 1024,
+        'max_upload_bytes'    => 8 * 1024 * 1024,
         // 单次会话登录失败上限（15分钟内）
-        'login_max_fails'  => 8,
+        'login_max_fails'     => 8,
     ],
 
     'site' => [

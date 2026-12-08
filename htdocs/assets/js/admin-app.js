@@ -110,7 +110,7 @@
 
   function renderShell() {
     const hashMod = (window.location.hash || '').replace(/^#/, '');
-    if (['posts', 'theme', 'backgrounds', 'music', 'storage', 'traffic'].includes(hashMod)) {
+    if (['posts', 'theme', 'backgrounds', 'music', 'storage'].includes(hashMod)) {
       activeModule = hashMod;
     }
 
@@ -129,7 +129,6 @@
               <button class="admin-nav-btn ${activeModule === 'backgrounds' ? 'active' : ''}" data-mod="backgrounds">[03] 背景库管理</button>
               <button class="admin-nav-btn ${activeModule === 'music' ? 'active' : ''}" data-mod="music">[04] 本地音乐库</button>
               <button class="admin-nav-btn ${activeModule === 'storage' ? 'active' : ''}" data-mod="storage">[05] 空间监控与备份</button>
-              <button class="admin-nav-btn ${activeModule === 'traffic' ? 'active' : ''}" data-mod="traffic">[06] 流量监控</button>
             </nav>
           </div>
           <div class="admin-sidebar-actions">
@@ -175,7 +174,6 @@
       else if (mod === 'backgrounds') await renderBackgroundsModule(stage);
       else if (mod === 'music') await renderMusicModule(stage);
       else if (mod === 'storage') await renderStorageModule(stage);
-      else if (mod === 'traffic') await renderTrafficModule(stage);
     } catch (err) {
       stage.innerHTML = `<div class="hud-card" style="padding:28px;color:var(--danger);" class="mono">${BlogAPI.escapeHtml(err.message)}</div>`;
     }
@@ -1227,7 +1225,7 @@
     });
   }
 
-  /* ==================== [05] 空间监控与备份（还原底部三卡片布局） ==================== */
+  /* ==================== [05] 空间监控、每月流量配额与备份 ==================== */
   async function renderStorageModule(stage) {
     const st = await BlogAPI.request('api/storage.php');
     const pct = Math.min(100, Number(st.usage_percent || 0));
@@ -1238,8 +1236,16 @@
     const last = bk.last_backup;
     const statusMap = { verified: '校验成功 ✓', exported: '已导出待校验', failed: '校验失败' };
 
+    const tr = st.traffic || {};
+    const trPct = Math.min(100, Number(tr.usage_percent || 0));
+    const trOffset = circ * (1 - trPct / 100);
+    const trQuotaGb = Math.max(1, Math.round(((tr.quota_bytes || 50 * 1024 * 1024 * 1024) / (1024 * 1024 * 1024)) * 100) / 100);
+    const trBaseMb = Math.max(0, Math.round(((tr.baseline_bytes || 0) / (1024 * 1024)) * 100) / 100);
+    const trDays = Array.isArray(tr.daily_series) ? tr.daily_series : [];
+    const maxDayBytes = Math.max(1, ...trDays.map((d) => Number(d.bytes || 0)));
+
     stage.innerHTML = `
-      <div class="storage-grid-3">
+      <div class="storage-grid-2">
         <!-- 卡片 1: DISK_QUOTA 5GB 环形空间监控 -->
         <section class="hud-card" style="padding:20px;">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
@@ -1275,7 +1281,77 @@
           </div>
         </section>
 
-        <!-- 卡片 2: SNAPSHOT_EXPORT 一键整站打包导出 -->
+        <!-- 卡片 2: TRAFFIC_QUOTA 每月总流量与已使用流量监控 -->
+        <section class="hud-card" style="padding:20px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <span class="mono" style="font-size:13px;color:var(--cyan);font-weight:700;">TRAFFIC_QUOTA // ${BlogAPI.escapeHtml(tr.month || '')} 月度流量监控</span>
+            <button class="btn" id="btn-toggle-traffic-cfg" style="padding:5px 11px;font-size:12px;">调整月配额 / 校准</button>
+          </div>
+          <div class="quota-body">
+            <div class="donut-wrap">
+              <svg width="140" height="140" viewBox="0 0 140 140">
+                <circle cx="70" cy="70" r="${r}" fill="none" stroke="rgba(255,255,255,0.1)" stroke-width="12"/>
+                <circle cx="70" cy="70" r="${r}" fill="none" stroke="var(--cyan)" stroke-width="12"
+                        stroke-linecap="round" stroke-dasharray="${circ.toFixed(1)}" stroke-dashoffset="${trOffset.toFixed(1)}"/>
+              </svg>
+              <div class="donut-center">
+                <div class="donut-pct" style="color:var(--cyan);">${trPct.toFixed(2)}%</div>
+                <div style="font-size:10px;color:var(--text-muted);">${trQuotaGb} GB/月</div>
+              </div>
+            </div>
+
+            <div class="breakdown-list">
+              <div class="mono" style="color:var(--accent);font-size:13px;margin-bottom:2px;">
+                已用: ${BlogAPI.formatBytes(tr.used_bytes || 0)} / ${BlogAPI.formatBytes(tr.quota_bytes || 0)}
+              </div>
+              <div class="breakdown-row"><span>本月剩余流量</span><strong class="mono" style="color:var(--cyan);">${BlogAPI.formatBytes(tr.remaining_bytes || 0)}</strong></div>
+              <div class="breakdown-row"><span>今日累计 / 请求数</span><strong class="mono">${BlogAPI.formatBytes(tr.today_bytes || 0)} · ${tr.requests || 0} 次</strong></div>
+              <div class="breakdown-row"><span>页面 + API 流量</span><strong class="mono">${BlogAPI.formatBytes(((tr.buckets && tr.buckets.page) || 0) + ((tr.buckets && tr.buckets.api) || 0))}</strong></div>
+              <div class="breakdown-row"><span>上传 + 备份导出</span><strong class="mono">${BlogAPI.formatBytes(((tr.buckets && tr.buckets.upload) || 0) + ((tr.buckets && tr.buckets.backup) || 0))}</strong></div>
+              <div class="breakdown-row"><span>面板校准基数</span><strong class="mono">${BlogAPI.formatBytes(tr.baseline_bytes || 0)}</strong></div>
+            </div>
+          </div>
+
+          ${
+            trDays.length
+              ? `<div class="traffic-daily-bars" title="最近 7 日已统计流量">
+                   ${trDays
+                     .map((d) => {
+                       const hPct = Math.max(8, Math.round((Number(d.bytes || 0) / maxDayBytes) * 100));
+                       return `<div class="traffic-day-col" title="${BlogAPI.escapeHtml(d.date)}: ${BlogAPI.formatBytes(d.bytes || 0)}">
+                                 <div class="traffic-day-bar" style="height:${Math.round((hPct / 100) * 28)}px;"></div>
+                                 <span class="traffic-day-lbl">${BlogAPI.escapeHtml(d.date)}</span>
+                               </div>`;
+                     })
+                     .join('')}
+                 </div>`
+              : ''
+          }
+
+          <form id="traffic-cfg-form" style="display:none;margin-top:12px;padding:12px;border-radius:10px;background:var(--bg-subtle);border:1px solid var(--border-subtle);">
+            <div class="admin-form-row-2" style="margin-bottom:10px;">
+              <div>
+                <label class="form-label">每月总流量配额 (GB)</label>
+                <input class="input-field mono" type="number" step="0.5" min="1" max="102400" name="quota_gb" value="${trQuotaGb}">
+              </div>
+              <div>
+                <label class="form-label">VistaPanel 校准偏移 (MB)</label>
+                <input class="input-field mono" type="number" step="1" min="0" name="baseline_mb" value="${trBaseMb}">
+              </div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between;align-items:center;">
+              <button class="btn btn-primary" type="submit" style="padding:6px 12px;font-size:12px;">保存流量配置</button>
+              <button class="btn btn-danger" type="button" id="btn-reset-month-traffic" style="padding:6px 12px;font-size:12px;">归零本月统计</button>
+            </div>
+            <div class="mono" style="font-size:11px;color:var(--text-muted);margin-top:8px;">
+              实时统计经由 PHP 输出/入站（页面、API、上传、整站备份）的真实字节；静态图片直出可按主机面板读数通过校准偏移对齐。
+            </div>
+          </form>
+        </section>
+      </div>
+
+      <div class="storage-grid-2">
+        <!-- 卡片 3: SNAPSHOT_EXPORT 一键整站打包导出 -->
         <section class="hud-card backup-center-card">
           <div class="mono" style="font-size:13px;color:var(--cyan);font-weight:700;width:100%;text-align:left;">SNAPSHOT_EXPORT // 一键整站打包导出</div>
           <div style="color:var(--cyan);opacity:0.9;">
@@ -1287,7 +1363,7 @@
           <button class="btn btn-primary" id="btn-export-zip" style="width:100%;padding:11px 14px;">立即打包下载整站 ZIP</button>
         </section>
 
-        <!-- 卡片 3: AUTO_BACKUP 自动备份状态 -->
+        <!-- 卡片 4: AUTO_BACKUP 自动备份状态 -->
         <section class="hud-card" style="padding:20px;display:flex;flex-direction:column;justify-content:space-between;gap:14px;">
           <div class="mono" style="font-size:13px;color:var(--cyan);font-weight:700;">AUTO_BACKUP // 自动备份状态</div>
           <div style="display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:10px;background:rgba(var(--accent-rgb),0.10);border:1px solid rgba(var(--accent-rgb),0.40);">
@@ -1353,193 +1429,40 @@
       window.location.href = url;
       setTimeout(() => renderStorageModule(stage), 2500);
     });
-  }
 
-  /* ==================== [06] 全站流量与访客监控 ==================== */
-  async function renderTrafficModule(stage, days = 14) {
-    const tr = await BlogAPI.request('api/storage.php?action=traffic&days=' + Number(days));
-    const today = tr.today || { pv: 0, uv: 0 };
-    const yest = tr.yesterday || { pv: 0, uv: 0 };
-    const totals = tr.totals || { pv: 0, uv: 0, post_views: 0, published_posts: 0, comments: 0, kugou_today_calls: 0 };
-    const series = tr.series || [];
-    const maxVal = Math.max(1, ...series.map((d) => Math.max(d.pv || 0, d.uv || 0)));
-    const devices = tr.devices || [];
-    const devTotal = Math.max(1, devices.reduce((s, d) => s + Number(d.cnt || 0), 0));
-    const topPosts = tr.top_posts || [];
-    const topRoutes = tr.top_routes || [];
-    const recent = tr.recent || [];
-
-    const pvDelta = yest.pv > 0 ? Math.round(((today.pv - yest.pv) / yest.pv) * 100) : (today.pv > 0 ? 100 : 0);
-    const deltaLabel = pvDelta >= 0 ? `+${pvDelta}%` : `${pvDelta}%`;
-
-    stage.innerHTML = `
-      <section class="hud-card" style="padding:16px 20px;">
-        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
-          <div>
-            <div class="mono" style="font-size:13.5px;color:var(--accent);font-weight:700;">TRAFFIC_MONITOR // 全站实时流量与访客统计</div>
-            <div class="mono" style="font-size:11.5px;color:var(--text-muted);margin-top:3px;">自动过滤已知爬虫，按日脱敏统计 PV / 独立 UV / 设备终端 / 热门文章</div>
-          </div>
-          <div style="display:flex;flex-wrap:wrap;gap:6px;">
-            ${[7, 14, 30]
-              .map(
-                (d) => `<button class="btn ${Number(days) === d ? 'btn-primary' : ''}" data-tr-days="${d}" style="padding:5px 11px;font-size:12px;">近 ${d} 天</button>`
-              )
-              .join('')}
-            <button class="btn" id="btn-tr-refresh" style="padding:5px 11px;font-size:12px;">刷新</button>
-            <button class="btn btn-danger" id="btn-tr-clear" style="padding:5px 11px;font-size:12px;">清空流水</button>
-          </div>
-        </div>
-      </section>
-
-      <div class="traffic-kpi-grid">
-        <section class="hud-card traffic-kpi-card">
-          <span class="mono" style="font-size:11.5px;color:var(--text-muted);">TODAY_PV // 今日浏览量</span>
-          <div class="traffic-kpi-val">${BlogAPI.formatNumber(today.pv)}</div>
-          <div class="traffic-kpi-sub">独立访客 UV：<strong>${BlogAPI.formatNumber(today.uv)}</strong> 人</div>
-        </section>
-
-        <section class="hud-card traffic-kpi-card">
-          <span class="mono" style="font-size:11.5px;color:var(--text-muted);">VS_YESTERDAY // 昨日对比</span>
-          <div class="traffic-kpi-val" style="color:${pvDelta >= 0 ? 'var(--accent)' : 'var(--warning)'};">${deltaLabel}</div>
-          <div class="traffic-kpi-sub">昨日 PV ${yest.pv} · UV ${yest.uv}</div>
-        </section>
-
-        <section class="hud-card traffic-kpi-card">
-          <span class="mono" style="font-size:11.5px;color:var(--text-muted);">TOTAL_TRAFFIC // 累计访问</span>
-          <div class="traffic-kpi-val" style="color:var(--cyan);">${BlogAPI.formatNumber(totals.pv)}</div>
-          <div class="traffic-kpi-sub">累计日活 UV：<strong>${BlogAPI.formatNumber(totals.uv)}</strong></div>
-        </section>
-
-        <section class="hud-card traffic-kpi-card">
-          <span class="mono" style="font-size:11.5px;color:var(--text-muted);">CONTENT_PULSE // 阅读与互动</span>
-          <div class="traffic-kpi-val">${BlogAPI.formatNumber(totals.post_views)}</div>
-          <div class="traffic-kpi-sub">${totals.published_posts} 篇文章 · ${totals.comments} 条评论 · 酷狗取链 ${totals.kugou_today_calls} 次</div>
-        </section>
-      </div>
-
-      <section class="hud-card" style="padding:18px 20px;">
-        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
-          <span class="mono" style="font-size:13px;color:var(--cyan);font-weight:700;">DAILY_TREND // 近 ${days} 天访问趋势</span>
-          <div class="mono" style="display:flex;gap:12px;font-size:11.5px;">
-            <span style="color:var(--accent);">■ PV（浏览量）</span>
-            <span style="color:var(--cyan);">■ UV（独立访客）</span>
-          </div>
-        </div>
-        <div class="traffic-chart-wrap">
-          <div class="traffic-chart-bars">
-            ${series
-              .map((d) => {
-                const pvH = d.pv > 0 ? Math.max(6, Math.round((d.pv / maxVal) * 100)) : 2;
-                const uvH = d.uv > 0 ? Math.max(6, Math.round((d.uv / maxVal) * 100)) : 2;
-                return `
-                  <div class="traffic-bar-col" title="${d.date}：PV ${d.pv} / UV ${d.uv}">
-                    <span class="traffic-bar-num">${d.pv || ''}</span>
-                    <div class="traffic-bar-pair">
-                      <div class="traffic-bar-pv" style="height:${pvH}%;"></div>
-                      <div class="traffic-bar-uv" style="height:${uvH}%;"></div>
-                    </div>
-                    <span class="traffic-bar-date">${d.date.slice(5)}</span>
-                  </div>`;
-              })
-              .join('')}
-          </div>
-        </div>
-      </section>
-
-      <div class="admin-two-col">
-        <section class="hud-card" style="padding:18px 20px;">
-          <div class="mono" style="font-size:13px;color:var(--accent);font-weight:700;margin-bottom:12px;">TOP_POSTS // 热门文章阅读榜</div>
-          <div style="display:flex;flex-direction:column;gap:8px;">
-            ${
-              topPosts.length
-                ? topPosts
-                    .map(
-                      (p, i) => `
-                      <div class="archive-item" style="padding:9px 12px;">
-                        <div style="min-width:0;">
-                          <div style="font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-                            <span class="mono" style="color:var(--accent);margin-right:6px;">#${i + 1}</span>${BlogAPI.escapeHtml(p.title)}
-                          </div>
-                          <div class="mono" style="font-size:11px;color:var(--text-muted);">${BlogAPI.escapeHtml(p.category)} · ${BlogAPI.formatDate(p.created_at)}</div>
-                        </div>
-                        <span class="pill">${BlogAPI.formatNumber(p.views)} 阅读</span>
-                      </div>`
-                    )
-                    .join('')
-                : '<div class="mono" style="color:var(--text-muted);font-size:12px;">暂无已发布文章</div>'
-            }
-          </div>
-        </section>
-
-        <section class="hud-card" style="padding:18px 20px;">
-          <div class="mono" style="font-size:13px;color:var(--cyan);font-weight:700;margin-bottom:12px;">DEVICE_AND_ROUTES // 终端占比与热门路径</div>
-          <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:14px;">
-            ${
-              devices.length
-                ? devices
-                    .map((dv) => {
-                      const pct = Math.round((Number(dv.cnt || 0) / devTotal) * 100);
-                      return `
-                        <div>
-                          <div class="breakdown-row mono" style="font-size:12px;">
-                            <span>${BlogAPI.escapeHtml(dv.device_type)}</span>
-                            <span>${dv.cnt} 次 (${pct}%)</span>
-                          </div>
-                          <div class="device-progress-track"><div class="device-progress-fill" style="width:${pct}%;"></div></div>
-                        </div>`;
-                    })
-                    .join('')
-                : '<div class="mono" style="color:var(--text-muted);font-size:12px;">等待前台访客访问数据...</div>'
-            }
-          </div>
-          ${
-            topRoutes.length
-              ? `<div class="mono" style="font-size:11.5px;color:var(--text-muted);border-top:1px solid var(--border-subtle);padding-top:10px;">
-                   热门路径：${topRoutes.map((r) => `${BlogAPI.escapeHtml(r.page_label)}(${r.cnt})`).join(' · ')}
-                 </div>`
-              : ''
-          }
-        </section>
-      </div>
-
-      <section class="hud-card" style="padding:18px 20px;">
-        <div class="mono" style="font-size:13px;color:var(--cyan);margin-bottom:12px;">RECENT_VISITORS // 最近访客轨迹（最近 20 条，IP 已加盐脱敏）</div>
-        <div style="overflow-x:auto;">
-          <table class="admin-table mobile-cards">
-            <thead><tr><th>访问时间</th><th>页面</th><th>路由</th><th>终端</th><th>来源</th><th>访客标识</th></tr></thead>
-            <tbody>
-              ${
-                recent.length
-                  ? recent
-                      .map(
-                        (r) => `
-                        <tr>
-                          <td data-label="时间" class="mono">${BlogAPI.escapeHtml(r.created_at)}</td>
-                          <td data-label="页面" style="font-weight:600;">${BlogAPI.escapeHtml(r.page_label)}</td>
-                          <td data-label="路由" class="mono" style="font-size:12px;color:var(--text-secondary);">${BlogAPI.escapeHtml(r.route)}</td>
-                          <td data-label="终端"><span class="pill ${r.device_type === 'Mobile' ? '' : 'pill-cyan'}">${BlogAPI.escapeHtml(r.device_type)}</span></td>
-                          <td data-label="来源" style="font-size:12px;">${BlogAPI.escapeHtml(r.referer_host)}</td>
-                          <td data-label="访客" class="mono" style="color:var(--text-muted);">#${BlogAPI.escapeHtml(r.ip_hash)}</td>
-                        </tr>`
-                      )
-                      .join('')
-                  : '<tr><td colspan="6" class="mono" style="text-align:center;color:var(--text-muted);padding:18px;">暂无访客轨迹记录，访问博客前台即可自动记录</td></tr>'
-              }
-            </tbody>
-          </table>
-        </div>
-      </section>
-    `;
-
-    stage.querySelectorAll('[data-tr-days]').forEach((btn) => {
-      btn.addEventListener('click', () => renderTrafficModule(stage, Number(btn.dataset.trDays)));
+    const trafficForm = document.getElementById('traffic-cfg-form');
+    document.getElementById('btn-toggle-traffic-cfg').addEventListener('click', () => {
+      trafficForm.style.display = trafficForm.style.display === 'none' ? 'block' : 'none';
     });
-    document.getElementById('btn-tr-refresh').addEventListener('click', () => renderTrafficModule(stage, days));
-    document.getElementById('btn-tr-clear').addEventListener('click', async () => {
-      if (!confirm('确认清空最近访客流水明细？（每日汇总 PV/UV 会保留）')) return;
-      await BlogAPI.request('api/storage.php?action=clear_traffic', { method: 'POST', json: {} });
-      BlogAPI.toast('访客流水明细已清空');
-      renderTrafficModule(stage, days);
+    trafficForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      try {
+        await BlogAPI.request('api/storage.php?action=update_traffic_config', {
+          method: 'POST',
+          json: {
+            quota_gb: Number(fd.get('quota_gb') || 50),
+            baseline_mb: Number(fd.get('baseline_mb') || 0),
+          },
+        });
+        BlogAPI.toast('月度流量配额与校准基数已更新');
+        renderStorageModule(stage);
+      } catch (err) {
+        BlogAPI.toast(err.message, true);
+      }
+    });
+    document.getElementById('btn-reset-month-traffic').addEventListener('click', async () => {
+      if (!confirm('确认归零本月已统计流量与请求计数？')) return;
+      try {
+        await BlogAPI.request('api/storage.php?action=update_traffic_config', {
+          method: 'POST',
+          json: { reset_month: true },
+        });
+        BlogAPI.toast('本月流量统计已归零');
+        renderStorageModule(stage);
+      } catch (err) {
+        BlogAPI.toast(err.message, true);
+      }
     });
   }
 

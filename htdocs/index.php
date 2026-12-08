@@ -4,6 +4,7 @@ header('Content-Type: text/html; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
 header('X-Frame-Options: SAMEORIGIN');
 header('Cache-Control: no-cache, must-revalidate');
+ob_start();
 function asset_v(string $rel): string {
     $t = @filemtime(__DIR__ . '/' . $rel);
     return $rel . '?v=' . ($t ?: time());
@@ -154,4 +155,13 @@ function asset_v(string $rel): string {
   <script src="<?= htmlspecialchars(asset_v('assets/js/player.js'), ENT_QUOTES) ?>"></script>
   <script src="<?= htmlspecialchars(asset_v('assets/js/blog-app.js'), ENT_QUOTES) ?>"></script>
 </body>
-</html>
+</html><?php
+if (is_file(__DIR__ . '/config.php')) {
+    require_once __DIR__ . '/includes/db.php';
+    require_once __DIR__ . '/includes/helpers.php';
+    record_traffic_bytes(0, (int)ob_get_length(), 'page');
+}
+if (ob_get_level() > 0) {
+    ob_end_flush();
+}
+?>
