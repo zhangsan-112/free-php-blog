@@ -373,10 +373,16 @@ try {
         }
 
         if ($action === 'update_traffic_config') {
-            $quotaGb = isset($body['quota_gb']) ? (float)$body['quota_gb'] : 0.0;
-            if ($quotaGb >= 1 && $quotaGb <= 102400) {
-                $bytes = (int)round($quotaGb * 1024 * 1024 * 1024);
-                upsert_setting('traffic_quota_bytes', (string)$bytes);
+            if (!empty($body['unlimited'])) {
+                upsert_setting('traffic_quota_bytes', '0');
+            } elseif (isset($body['quota_gb'])) {
+                $quotaGb = (float)$body['quota_gb'];
+                if ($quotaGb <= 0) {
+                    upsert_setting('traffic_quota_bytes', '0');
+                } elseif ($quotaGb <= 102400) {
+                    $bytes = (int)round($quotaGb * 1024 * 1024 * 1024);
+                    upsert_setting('traffic_quota_bytes', (string)$bytes);
+                }
             }
 
             $state = load_traffic_state();

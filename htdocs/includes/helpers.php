@@ -388,17 +388,18 @@ function upsert_setting(string $key, string $value): void
 function traffic_quota_bytes(): int
 {
     $cfg = app_config();
-    $defaultQuota = (int)($cfg['limits']['traffic_quota_bytes'] ?? (50 * 1024 * 1024 * 1024));
+    $defaultQuota = (int)($cfg['limits']['traffic_quota_bytes'] ?? 0);
     try {
         $stmt = db()->prepare("SELECT setting_value FROM site_settings WHERE setting_key = 'traffic_quota_bytes' LIMIT 1");
         $stmt->execute();
-        $val = (int)$stmt->fetchColumn();
-        if ($val > 0) {
-            return $val;
+        $raw = $stmt->fetchColumn();
+        if ($raw !== false && $raw !== null && $raw !== '') {
+            $val = (int)$raw;
+            return $val >= 0 ? $val : 0;
         }
     } catch (Throwable $e) {
     }
-    return $defaultQuota > 0 ? $defaultQuota : (50 * 1024 * 1024 * 1024);
+    return $defaultQuota > 0 ? $defaultQuota : 0;
 }
 
 function empty_traffic_state(string $ym, int $quotaBytes, array $prevMonths = []): array
@@ -413,6 +414,7 @@ function empty_traffic_state(string $ym, int $quotaBytes, array $prevMonths = []
         'requests'       => 0,
         'buckets'        => ['page' => 0, 'api' => 0, 'upload' => 0, 'backup' => 0],
         'daily'          => [],
+        'daily_hits'     => [],
         'prev_months'    => array_slice($prevMonths, 0, 6),
     ];
 }
@@ -452,6 +454,9 @@ function load_traffic_state(): array
     if (!is_array($decoded['daily'] ?? null)) {
         $decoded['daily'] = [];
     }
+    if (!is_array($decoded['daily_hits'] ?? null)) {
+        $decoded['daily_hits'] = [];
+    }
     $decoded['prev_months'] = array_slice($prevMonths, 0, 6);
     return $decoded;
 }
@@ -482,10 +487,15 @@ function record_traffic_bytes(int $inBytes, int $outBytes, string $bucket = 'api
         $state['requests'] = (int)($state['requests'] ?? 0) + 1;
         $state['buckets'][$bKey] = (int)($state['buckets'][$bKey] ?? 0) + $delta;
         $state['daily'][$today] = (int)($state['daily'][$today] ?? 0) + $delta;
+        $state['daily_hits'][$today] = (int)($state['daily_hits'][$today] ?? 0) + 1;
 
         if (count($state['daily']) > 35) {
             ksort($state['daily']);
             $state['daily'] = array_slice($state['daily'], -35, null, true);
+        }
+        if (count($state['daily_hits']) > 35) {
+            ksort($state['daily_hits']);
+            $state['daily_hits'] = array_slice($state['daily_hits'], -35, null, true);
         }
 
         upsert_setting('traffic_monthly_v1', (string)json_encode($state, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
@@ -495,14 +505,17 @@ function record_traffic_bytes(int $inBytes, int $outBytes, string $bucket = 'api
 
 function get_traffic_summary(): array
 {
+    $cfg = app_config();
     $state = load_traffic_state();
-    $quota = max(1, (int)($state['quota_bytes'] ?? traffic_quota_bytes()));
+    $quota = max(0, (int)($state['quota_bytes'] ?? traffic_quota_bytes()));
+    $unlimited = ($quota === 0);
     $measured = (int)($state['used_bytes'] ?? 0);
     $baseline = max(0, (int)($state['baseline_bytes'] ?? 0));
     $totalUsed = $measured + $baseline;
-    $remaining = max(0, $quota - $totalUsed);
-    $percent = round(min(100, ($totalUsed / $quota) * 100), 2);
+    $remaining = $unlimited ? null : max(0, $quota - $totalUsed);
+    $percent = $unlimited ? 0.0 : round(min(100, ($totalUsed / $quota) * 100), 2);
     $todayKey = date('Y-m-d');
+    $dailyHitsLimit = max(0, (int)($cfg['limits']['daily_hits_limit'] ?? 50000));
 
     $series = [];
     for ($i = 6; $i >= 0; $i--) {
@@ -514,25 +527,28 @@ function get_traffic_summary(): array
     }
 
     return [
-        'month'           => (string)$state['month'],
-        'quota_bytes'     => $quota,
-        'measured_bytes'  => $measured,
-        'baseline_bytes'  => $baseline,
-        'used_bytes'      => $totalUsed,
-        'remaining_bytes' => $remaining,
-        'usage_percent'   => $percent,
-        'today_bytes'     => (int)($state['daily'][$todayKey] ?? 0),
-        'in_bytes'        => (int)($state['in_bytes'] ?? 0),
-        'out_bytes'       => (int)($state['out_bytes'] ?? 0),
-        'requests'        => (int)($state['requests'] ?? 0),
-        'buckets'         => [
+        'month'            => (string)$state['month'],
+        'unlimited'        => $unlimited,
+        'quota_bytes'      => $quota,
+        'measured_bytes'   => $measured,
+        'baseline_bytes'   => $baseline,
+        'used_bytes'       => $totalUsed,
+        'remaining_bytes'  => $remaining,
+        'usage_percent'    => $percent,
+        'today_bytes'      => (int)($state['daily'][$todayKey] ?? 0),
+        'today_hits'       => (int)($state['daily_hits'][$todayKey] ?? 0),
+        'daily_hits_limit' => $dailyHitsLimit,
+        'in_bytes'         => (int)($state['in_bytes'] ?? 0),
+        'out_bytes'        => (int)($state['out_bytes'] ?? 0),
+        'requests'         => (int)($state['requests'] ?? 0),
+        'buckets'          => [
             'page'   => (int)($state['buckets']['page'] ?? 0),
             'api'    => (int)($state['buckets']['api'] ?? 0),
             'upload' => (int)($state['buckets']['upload'] ?? 0),
             'backup' => (int)($state['buckets']['backup'] ?? 0),
         ],
-        'daily_series'    => $series,
-        'prev_months'     => $state['prev_months'] ?? [],
+        'daily_series'     => $series,
+        'prev_months'      => $state['prev_months'] ?? [],
     ];
 }
 

@@ -35,8 +35,10 @@ return [
     'limits' => [
         // 免费主机总磁盘空间配额：5 GB
         'disk_quota_bytes'    => 5 * 1024 * 1024 * 1024,
-        // 免费主机每月总流量配额默认：50 GB（可在后台 [05] 随时调整）
-        'traffic_quota_bytes' => 50 * 1024 * 1024 * 1024,
+        // 每月总流量配额（取决于所部署云主机套餐；0 = 不限流量 Unlimited，适配 vmHost V0_FreeHost；有限额主机可设为如 100 * 1024 * 1024 * 1024）
+        'traffic_quota_bytes' => 0,
+        // 每日请求命中上限参考（vmHost V0_FreeHost 为 50000 Daily Hits）
+        'daily_hits_limit'    => 50000,
         // 免费主机单文件上传红线：8 MB
         'max_upload_bytes'    => 8 * 1024 * 1024,
         // 单次会话登录失败上限（15分钟内）

@@ -1483,14 +1483,19 @@
     const recent = tr.recent || [];
 
     const bw = tr.bandwidth || {};
-    const bwPct = Math.min(100, Number(bw.usage_percent || 0));
+    const bwUnlimited = Boolean(bw.unlimited || !(bw.quota_bytes > 0));
+    const bwPct = bwUnlimited ? 100 : Math.min(100, Number(bw.usage_percent || 0));
     const bwR = 56;
     const bwCirc = 2 * Math.PI * bwR;
-    const bwOffset = bwCirc * (1 - bwPct / 100);
-    const bwQuotaGb = Math.max(1, Math.round(((bw.quota_bytes || 50 * 1024 * 1024 * 1024) / (1024 * 1024 * 1024)) * 100) / 100);
+    const bwOffset = bwUnlimited ? 0 : bwCirc * (1 - bwPct / 100);
+    const bwQuotaGb = bwUnlimited ? 0 : Math.max(0.5, Math.round(((bw.quota_bytes || 0) / (1024 * 1024 * 1024)) * 100) / 100);
     const bwBaseMb = Math.max(0, Math.round(((bw.baseline_bytes || 0) / (1024 * 1024)) * 100) / 100);
     const bwDays = Array.isArray(bw.daily_series) ? bw.daily_series : [];
     const maxBwDay = Math.max(1, ...bwDays.map((d) => Number(d.bytes || 0)));
+    const bwRingPct = bwUnlimited ? '不限' : `${bwPct.toFixed(2)}%`;
+    const bwRingSub = bwUnlimited ? 'Unlimited' : `${bwQuotaGb} GB/月`;
+    const bwQuotaLabel = bwUnlimited ? '不限流量 (vmHost V0_FreeHost)' : BlogAPI.formatBytes(bw.quota_bytes || 0);
+    const bwRemainLabel = bwUnlimited ? '不限 (Unlimited)' : BlogAPI.formatBytes(bw.remaining_bytes || 0);
 
     const pvDelta = yest.pv > 0 ? Math.round(((today.pv - yest.pv) / yest.pv) * 100) : (today.pv > 0 ? 100 : 0);
     const deltaLabel = pvDelta >= 0 ? `+${pvDelta}%` : `${pvDelta}%`;
@@ -1518,30 +1523,30 @@
       <section class="hud-card" style="padding:20px;">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
           <span class="mono" style="font-size:13px;color:var(--cyan);font-weight:700;">MONTHLY_BANDWIDTH // ${BlogAPI.escapeHtml(bw.month || '')} 每月总流量与已使用流量</span>
-          <button class="btn" id="btn-tr-bw-toggle" style="padding:5px 11px;font-size:12px;">设置每月总流量 / 校准</button>
+          <button class="btn" id="btn-tr-bw-toggle" style="padding:5px 11px;font-size:12px;">匹配云主机流量上限 / 校准</button>
         </div>
         <div class="quota-body">
           <div class="donut-wrap">
             <svg width="140" height="140" viewBox="0 0 140 140">
               <circle cx="70" cy="70" r="${bwR}" fill="none" stroke="rgba(255,255,255,0.1)" stroke-width="12"/>
-              <circle cx="70" cy="70" r="${bwR}" fill="none" stroke="var(--cyan)" stroke-width="12"
+              <circle cx="70" cy="70" r="${bwR}" fill="none" stroke="${bwUnlimited ? 'var(--accent)' : 'var(--cyan)'}" stroke-width="12"
                       stroke-linecap="round" stroke-dasharray="${bwCirc.toFixed(1)}" stroke-dashoffset="${bwOffset.toFixed(1)}"/>
             </svg>
             <div class="donut-center">
-              <div class="donut-pct" style="color:var(--cyan);">${bwPct.toFixed(2)}%</div>
-              <div style="font-size:10px;color:var(--text-muted);">${bwQuotaGb} GB/月</div>
+              <div class="donut-pct" style="color:${bwUnlimited ? 'var(--accent)' : 'var(--cyan)'};font-size:${bwUnlimited ? '18px' : '22px'};">${bwRingPct}</div>
+              <div style="font-size:10px;color:var(--text-muted);">${bwRingSub}</div>
             </div>
           </div>
 
           <div class="breakdown-list">
             <div class="mono" style="color:var(--accent);font-size:13px;margin-bottom:2px;">
-              已用流量: ${BlogAPI.formatBytes(bw.used_bytes || 0)} / 每月总流量: ${BlogAPI.formatBytes(bw.quota_bytes || 0)}
+              已用流量: ${BlogAPI.formatBytes(bw.used_bytes || 0)} / 每月总流量: ${bwQuotaLabel}
             </div>
-            <div class="breakdown-row"><span>本月剩余可用流量</span><strong class="mono" style="color:var(--cyan);">${BlogAPI.formatBytes(bw.remaining_bytes || 0)}</strong></div>
-            <div class="breakdown-row"><span>今日流量 / 本月请求</span><strong class="mono">${BlogAPI.formatBytes(bw.today_bytes || 0)} · ${bw.requests || 0} 次</strong></div>
+            <div class="breakdown-row"><span>本月剩余可用流量</span><strong class="mono" style="color:var(--cyan);">${bwRemainLabel}</strong></div>
+            <div class="breakdown-row"><span>今日流量 / 命中红线</span><strong class="mono">${BlogAPI.formatBytes(bw.today_bytes || 0)} · ${bw.today_hits || 0}${bw.daily_hits_limit ? ' / ' + bw.daily_hits_limit : ''} 次</strong></div>
             <div class="breakdown-row"><span>页面 HTML + API 响应</span><strong class="mono">${BlogAPI.formatBytes(((bw.buckets && bw.buckets.page) || 0) + ((bw.buckets && bw.buckets.api) || 0))}</strong></div>
             <div class="breakdown-row"><span>上传入站 + 备份导出</span><strong class="mono">${BlogAPI.formatBytes(((bw.buckets && bw.buckets.upload) || 0) + ((bw.buckets && bw.buckets.backup) || 0))}</strong></div>
-            <div class="breakdown-row"><span>VistaPanel 校准偏移</span><strong class="mono">${BlogAPI.formatBytes(bw.baseline_bytes || 0)}</strong></div>
+            <div class="breakdown-row"><span>云主机面板校准偏移</span><strong class="mono">${BlogAPI.formatBytes(bw.baseline_bytes || 0)}</strong></div>
           </div>
         </div>
 
@@ -1562,19 +1567,30 @@
         }
 
         <form id="tr-bw-cfg-form" style="display:none;margin-top:12px;padding:12px;border-radius:10px;background:var(--bg-subtle);border:1px solid var(--border-subtle);">
+          <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;">
+            <span class="mono" style="font-size:11.5px;color:var(--text-muted);width:100%;">快捷匹配部署云主机月流量上限（0 = 不限流量 Unlimited）：</span>
+            <button type="button" class="btn ${bwUnlimited ? 'btn-primary' : ''}" data-bw-preset="0" style="padding:4px 10px;font-size:11.5px;">不限流量 (vmHost)</button>
+            <button type="button" class="btn ${bwQuotaGb === 100 ? 'btn-primary' : ''}" data-bw-preset="100" style="padding:4px 10px;font-size:11.5px;">100 GB</button>
+            <button type="button" class="btn ${bwQuotaGb === 200 ? 'btn-primary' : ''}" data-bw-preset="200" style="padding:4px 10px;font-size:11.5px;">200 GB</button>
+            <button type="button" class="btn ${bwQuotaGb === 500 ? 'btn-primary' : ''}" data-bw-preset="500" style="padding:4px 10px;font-size:11.5px;">500 GB</button>
+            <button type="button" class="btn ${bwQuotaGb === 1000 ? 'btn-primary' : ''}" data-bw-preset="1000" style="padding:4px 10px;font-size:11.5px;">1000 GB (1TB)</button>
+          </div>
           <div class="admin-form-row-2" style="margin-bottom:10px;">
             <div>
-              <label class="form-label">每月总流量配额 (GB)</label>
-              <input class="input-field mono" type="number" step="0.5" min="1" max="102400" name="quota_gb" value="${bwQuotaGb}">
+              <label class="form-label">云主机每月总流量上限 (GB，0=不限)</label>
+              <input class="input-field mono" id="inp-bw-quota-gb" type="number" step="0.5" min="0" max="102400" name="quota_gb" value="${bwQuotaGb}">
             </div>
             <div>
-              <label class="form-label">VistaPanel 校准偏移 (MB)</label>
+              <label class="form-label">主机面板已用校准偏移 (MB)</label>
               <input class="input-field mono" type="number" step="1" min="0" name="baseline_mb" value="${bwBaseMb}">
             </div>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between;align-items:center;">
-            <button class="btn btn-primary" type="submit" style="padding:6px 12px;font-size:12px;">保存流量配置</button>
+            <button class="btn btn-primary" type="submit" style="padding:6px 12px;font-size:12px;">保存主机流量上限</button>
             <button class="btn btn-danger" type="button" id="btn-tr-bw-reset" style="padding:6px 12px;font-size:12px;">归零本月流量</button>
+          </div>
+          <div class="mono" style="font-size:11px;color:var(--text-muted);margin-top:8px;">
+            说明：虚拟主机 PHP 沙箱无法直接读取宿主机套餐 API；当前已默认为 vmHost V0_FreeHost 的「不限流量 (Unlimited)」，若迁移至有限流量的云主机可一键切换对应 GB 上限。
           </div>
         </form>
       </section>
@@ -1723,18 +1739,26 @@
     document.getElementById('btn-tr-bw-toggle').addEventListener('click', () => {
       trBwForm.style.display = trBwForm.style.display === 'none' ? 'block' : 'none';
     });
+    trBwForm.querySelectorAll('[data-bw-preset]').forEach((pb) => {
+      pb.addEventListener('click', () => {
+        const inp = document.getElementById('inp-bw-quota-gb');
+        if (inp) inp.value = String(pb.dataset.bwPreset || '0');
+      });
+    });
     trBwForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       const fd = new FormData(e.target);
+      const qVal = Number(fd.get('quota_gb'));
       try {
         await BlogAPI.request('api/storage.php?action=update_traffic_config', {
           method: 'POST',
           json: {
-            quota_gb: Number(fd.get('quota_gb') || 50),
+            unlimited: isNaN(qVal) || qVal <= 0,
+            quota_gb: isNaN(qVal) ? 0 : qVal,
             baseline_mb: Number(fd.get('baseline_mb') || 0),
           },
         });
-        BlogAPI.toast('月度总流量配额与校准基数已更新');
+        BlogAPI.toast('云主机月流量上限与校准基数已更新');
         renderTrafficModule(stage, days);
       } catch (err) {
         BlogAPI.toast(err.message, true);
