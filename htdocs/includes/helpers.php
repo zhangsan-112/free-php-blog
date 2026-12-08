@@ -535,3 +535,19 @@ function get_traffic_summary(): array
         'prev_months'     => $state['prev_months'] ?? [],
     ];
 }
+
+function get_client_ip(): string
+{
+    $candidates = [
+        $_SERVER['HTTP_CF_CONNECTING_IP'] ?? '',
+        explode(',', (string)($_SERVER['HTTP_X_FORWARDED_FOR'] ?? ''))[0] ?? '',
+        $_SERVER['REMOTE_ADDR'] ?? '',
+    ];
+    foreach ($candidates as $ip) {
+        $clean = trim((string)$ip);
+        if ($clean !== '' && filter_var($clean, FILTER_VALIDATE_IP)) {
+            return $clean;
+        }
+    }
+    return '0.0.0.0';
+}
