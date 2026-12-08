@@ -8,6 +8,28 @@
   let siteData = null;
   let tagsCache = [];
   let tocScrollHandler = null;
+  let lastTrackedRoute = '';
+  let lastTrackTs = 0;
+
+  function trackPageView(route, label) {
+    const cleanRoute = String(route || '/');
+    const now = Date.now();
+    if (cleanRoute === lastTrackedRoute && now - lastTrackTs < 1500) return;
+    lastTrackedRoute = cleanRoute;
+    lastTrackTs = now;
+    try {
+      fetch('api/storage.php?action=track', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json; charset=utf-8' },
+        body: JSON.stringify({
+          route: cleanRoute,
+          label: String(label || '首页'),
+          ref: document.referrer || '',
+        }),
+        keepalive: true,
+      }).catch(() => {});
+    } catch (_) {}
+  }
 
   const DEFAULT_AVATAR_SVG = `<svg viewBox="0 0 80 80" width="72" height="72" xmlns="http://www.w3.org/2000/svg">
     <defs><linearGradient id="avG" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#00FF66"/><stop offset="100%" stop-color="#00F0FF"/></linearGradient></defs>
@@ -425,22 +447,35 @@
 
   async function router() {
     const hash = window.location.hash || '#/';
+    let trackRoute = '/';
+    let trackLabel = '首页';
     try {
       if (hash.startsWith('#/post/')) {
         const slug = decodeURIComponent(hash.slice('#/post/'.length));
+        trackRoute = '/post/' + slug;
+        trackLabel = '文章详情: ' + slug;
         await renderPostDetail(slug);
       } else if (hash.startsWith('#/tag/')) {
         const tag = decodeURIComponent(hash.slice('#/tag/'.length));
+        trackRoute = '/tag/' + tag;
+        trackLabel = '标签: #' + tag;
         await renderHome(tag, 1);
       } else if (hash === '#/archive') {
+        trackRoute = '/archive';
+        trackLabel = '时间归档';
         await renderArchive();
       } else if (hash === '#/tags') {
+        trackRoute = '/tags';
+        trackLabel = '标签云';
         await renderTagsPage();
       } else if (hash === '#/about') {
+        trackRoute = '/about';
+        trackLabel = '关于博主';
         await renderAbout();
       } else {
         await renderHome('', 1);
       }
+      trackPageView(trackRoute, trackLabel);
       window.scrollTo({ top: 0, behavior: 'instant' });
     } catch (err) {
       appMain.innerHTML = `

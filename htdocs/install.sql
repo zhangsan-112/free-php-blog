@@ -135,6 +135,32 @@ CREATE TABLE IF NOT EXISTS `backup_logs` (
   KEY `idx_backup_created` (`created_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- 10. 站点流量日汇总、每日独立访客去重与最近访客流水表
+CREATE TABLE IF NOT EXISTS `traffic_daily` (
+  `visit_date` DATE NOT NULL,
+  `pv` INT UNSIGNED NOT NULL DEFAULT 0,
+  `uv` INT UNSIGNED NOT NULL DEFAULT 0,
+  PRIMARY KEY (`visit_date`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `traffic_visitors` (
+  `visit_date` DATE NOT NULL,
+  `ip_hash` CHAR(64) NOT NULL,
+  PRIMARY KEY (`visit_date`, `ip_hash`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `traffic_logs` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `route` VARCHAR(180) NOT NULL DEFAULT '/',
+  `page_label` VARCHAR(120) NOT NULL DEFAULT '首页',
+  `device_type` VARCHAR(24) NOT NULL DEFAULT 'Desktop',
+  `referer_host` VARCHAR(120) NOT NULL DEFAULT '直接访问',
+  `ip_hash` CHAR(16) NOT NULL DEFAULT '',
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_traffic_created` (`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 SET FOREIGN_KEY_CHECKS = 1;
 
 -- ==========================================================
