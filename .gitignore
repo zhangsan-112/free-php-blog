@@ -1,0 +1,18 @@
+# Sensitive runtime configuration & credentials (NEVER commit!)
+htdocs/config.php
+local_backup/backup_config.json
+
+# Runtime uploads (keep directory structure & .htaccess only)
+htdocs/uploads/attachments/*
+!htdocs/uploads/attachments/.gitkeep
+htdocs/uploads/backgrounds/*
+!htdocs/uploads/backgrounds/.gitkeep
+htdocs/uploads/music/*
+!htdocs/uploads/music/.gitkeep
+
+# Local logs, archives & OS artifacts
+*.log
+*.zip
+.DS_Store
+Thumbs.db
+TASK_STATE.md

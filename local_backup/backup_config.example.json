@@ -1,0 +1,10 @@
+{
+  "site_url": "https://your-blog-domain.example.com",
+  "backup_endpoint": "/api/backup.php?action=export",
+  "ack_endpoint": "/api/backup.php?action=verify_ack",
+  "backup_token": "REPLACE_WITH_SAME_BACKUP_TOKEN_IN_CONFIG_PHP",
+  "backup_dir": "E:\\backup\\websiteBackUp",
+  "keep_count": 12,
+  "timeout_sec": 300,
+  "report_status": true
+}

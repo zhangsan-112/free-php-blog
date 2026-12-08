@@ -1,0 +1,500 @@
+/* ==========================================================================
+   Admin Console HUD Styles（root@admin:~$ _）
+   还原 5 模块导航、分屏带行号 Markdown 编辑器、音乐库拖拽、5GB 环形监控三卡片
+   ========================================================================== */
+
+body.is-admin .bg-scanlines {
+  display: none;
+}
+
+.admin-shell {
+  position: relative;
+  z-index: 1;
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr);
+  gap: 16px;
+  padding: 16px 16px 108px;
+}
+
+.admin-sidebar {
+  position: sticky;
+  top: 16px;
+  height: calc(100vh - 110px);
+  padding: 18px 14px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.admin-brand {
+  font-family: var(--font-mono);
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--accent);
+  padding: 6px 8px 14px;
+  border-bottom: 1px solid var(--border-subtle);
+  margin-bottom: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.admin-role-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  background: rgba(var(--accent-rgb), 0.14);
+  border: 1px solid rgba(var(--accent-rgb), 0.38);
+  color: var(--accent);
+  white-space: nowrap;
+}
+.admin-sidebar-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-subtle);
+}
+.admin-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.admin-nav-btn {
+  width: 100%;
+  text-align: left;
+  padding: 11px 12px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  transition: all 0.16s ease;
+}
+.admin-nav-btn:hover {
+  background: rgba(var(--accent-rgb), 0.08);
+  color: var(--text-primary);
+}
+.admin-nav-btn.active {
+  background: rgba(var(--accent-rgb), 0.14);
+  border-color: rgba(var(--accent-rgb), 0.50);
+  color: var(--accent);
+  box-shadow: var(--glow-accent);
+  font-weight: 700;
+}
+
+.admin-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* 登录 / 首次初始化卡片 */
+.auth-screen {
+  position: relative;
+  z-index: 2;
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+}
+.auth-card {
+  width: 100%;
+  max-width: 440px;
+  padding: 28px;
+}
+.auth-card h1 {
+  margin: 0 0 8px;
+  font-family: var(--font-mono);
+  font-size: 18px;
+  color: var(--accent);
+}
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+.form-label {
+  font-size: 12.5px;
+  font-family: var(--font-mono);
+  color: var(--text-secondary);
+}
+
+/* [01] 文章管理与分屏带行号 Markdown 编辑器 */
+.editor-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.editor-meta-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.split-editor {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  min-height: 500px;
+}
+.editor-pane,
+.preview-pane {
+  display: flex;
+  flex-direction: column;
+  border-radius: 12px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-input);
+  overflow: hidden;
+}
+.editor-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 10px;
+  background: rgba(255, 255, 255, 0.03);
+  border-bottom: 1px solid var(--border-subtle);
+}
+.tb-btn {
+  padding: 4px 9px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  cursor: pointer;
+}
+.tb-btn:hover {
+  color: var(--accent);
+  border-color: rgba(var(--accent-rgb), 0.35);
+  background: rgba(var(--accent-rgb), 0.1);
+}
+.code-area-wrap {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  min-height: 440px;
+  overflow: hidden;
+}
+.line-gutter {
+  padding: 12px 6px;
+  text-align: right;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: var(--text-muted);
+  background: rgba(0, 0, 0, 0.22);
+  border-right: 1px solid var(--border-subtle);
+  user-select: none;
+  overflow: hidden;
+}
+.md-textarea {
+  width: 100%;
+  height: 100%;
+  min-height: 440px;
+  padding: 12px 14px;
+  border: none;
+  outline: none;
+  resize: none;
+  background: transparent;
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.65;
+}
+.preview-pane-body {
+  flex: 1;
+  padding: 16px 20px;
+  overflow-y: auto;
+  max-height: 520px;
+}
+
+/* [04] 本地音乐库双上传区与可拖拽表格 */
+.music-upload-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.dropzone-card {
+  padding: 20px;
+  border: 1.5px dashed rgba(var(--cyan-rgb), 0.45);
+  border-radius: 12px;
+  background: rgba(var(--cyan-rgb), 0.04);
+}
+.dropzone-card:hover {
+  border-color: var(--accent);
+}
+.admin-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.admin-table th,
+.admin-table td {
+  padding: 11px 12px;
+  border-bottom: 1px solid var(--border-subtle);
+  text-align: left;
+  vertical-align: middle;
+}
+.admin-table th {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.drag-row {
+  cursor: grab;
+  transition: background 0.15s ease;
+}
+.drag-row.dragging {
+  opacity: 0.45;
+  background: rgba(var(--accent-rgb), 0.12);
+}
+.drag-row.drag-over {
+  border-top: 2px solid var(--accent);
+}
+
+/* [05] 空间监控与备份三卡片布局 */
+.storage-grid-3 {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr 1fr;
+  gap: 16px;
+}
+.quota-body {
+  display: grid;
+  grid-template-columns: 152px minmax(0, 1fr);
+  gap: 18px;
+  align-items: center;
+  margin-top: 14px;
+}
+.donut-wrap {
+  position: relative;
+  width: 144px;
+  height: 144px;
+  display: grid;
+  place-items: center;
+}
+.donut-wrap svg {
+  transform: rotate(-90deg);
+}
+.donut-center {
+  position: absolute;
+  text-align: center;
+  font-family: var(--font-mono);
+}
+.donut-pct {
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--accent);
+}
+.breakdown-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+}
+.breakdown-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.backup-center-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  text-align: center;
+  gap: 14px;
+  padding: 20px;
+}
+
+.admin-two-col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+}
+.admin-form-row-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.admin-form-row-split {
+  display: grid;
+  grid-template-columns: 1fr 120px;
+  gap: 8px;
+}
+.admin-guard-grid {
+  display: grid;
+  grid-template-columns: 180px 180px auto;
+  gap: 10px;
+  align-items: end;
+}
+.admin-main > .hud-card,
+.admin-main section {
+  min-width: 0;
+  max-width: 100%;
+}
+.bg-lib-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
+  gap: 14px;
+}
+.kg-admin-search-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.kg-admin-search-row .input-field {
+  min-width: 0;
+  flex: 1;
+}
+
+@media (max-width: 1080px) {
+  .storage-grid-3,
+  .split-editor,
+  .music-upload-grid {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 1024px), (max-height: 560px) and (max-width: 1180px) {
+  .admin-shell {
+    grid-template-columns: 1fr;
+    padding: 10px 10px 104px;
+    gap: 12px;
+  }
+  .admin-sidebar {
+    position: static;
+    height: auto;
+    padding: 12px;
+    gap: 10px;
+  }
+  .admin-brand {
+    padding: 2px 2px 10px;
+    margin-bottom: 10px;
+  }
+  .admin-nav {
+    flex-direction: row;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .admin-nav-btn {
+    width: auto;
+    white-space: nowrap;
+    flex-shrink: 0;
+    padding: 8px 12px;
+    font-size: 12px;
+  }
+  .admin-sidebar-actions {
+    flex-direction: row;
+    justify-content: flex-end;
+    padding-top: 8px;
+  }
+  .admin-sidebar-actions .btn {
+    flex: 1;
+    padding: 7px 10px;
+    font-size: 12px;
+  }
+  .admin-two-col,
+  .admin-guard-grid {
+    grid-template-columns: 1fr;
+  }
+  .code-area-wrap,
+  .md-textarea {
+    min-height: 260px;
+  }
+}
+@media (max-width: 768px) {
+  .editor-topbar #ed-title {
+    flex: 1 1 100%;
+    min-width: 0 !important;
+  }
+  .editor-topbar .btn {
+    flex: 1 1 auto;
+    padding: 8px 10px;
+    font-size: 12.5px;
+  }
+}
+@media (max-width: 680px) {
+  .quota-body {
+    grid-template-columns: 1fr;
+    justify-items: center;
+  }
+  .breakdown-list {
+    width: 100%;
+  }
+  .admin-form-row-2,
+  .admin-form-row-split,
+  .editor-meta-row {
+    grid-template-columns: 1fr;
+  }
+  .admin-table.mobile-cards {
+    min-width: 0;
+  }
+  .admin-table.mobile-cards thead {
+    display: none;
+  }
+  .admin-table.mobile-cards tbody {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .admin-table.mobile-cards tr {
+    display: block;
+    border: 1px solid var(--border-subtle);
+    border-radius: 10px;
+    padding: 10px 12px;
+    background: var(--bg-subtle);
+  }
+  .admin-table.mobile-cards td {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    padding: 5px 0;
+    border-bottom: 1px dashed rgba(var(--cyan-rgb), 0.14);
+    text-align: right;
+    word-break: break-word;
+  }
+  .admin-table.mobile-cards td:last-child {
+    border-bottom: none;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    padding-top: 8px;
+  }
+  .admin-table.mobile-cards td::before {
+    content: attr(data-label);
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    color: var(--text-muted);
+    flex-shrink: 0;
+    text-align: left;
+  }
+  .admin-table.mobile-cards td[colspan] {
+    display: block;
+    text-align: center;
+  }
+  .admin-table.mobile-cards td[colspan]::before {
+    display: none;
+  }
+  .auth-card {
+    padding: 20px 16px;
+  }
+}

@@ -1,0 +1,40 @@
+Options -Indexes
+
+# Block direct access to sensitive config, SQL, and server-side includes
+<FilesMatch "^(config(\.example)?\.php|install\.sql|\.htaccess)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Block direct access to includes directory
+    RewriteRule ^includes/ - [F,L]
+
+    # Security headers
+    <IfModule mod_headers.c>
+        Header always set X-Content-Type-Options "nosniff"
+        Header always set X-Frame-Options "SAMEORIGIN"
+        Header always set Referrer-Policy "strict-origin-when-cross-origin"
+    </IfModule>
+
+    # Pass custom backup token & auth headers cleanly on CGI/FastCGI hosts
+    RewriteCond %{HTTP:X-Backup-Token} .+
+    RewriteRule .* - [E=HTTP_X_BACKUP_TOKEN:%{HTTP:X-Backup-Token}]
+    RewriteCond %{HTTP:X-CSRF-Token} .+
+    RewriteRule .* - [E=HTTP_X_CSRF_TOKEN:%{HTTP:X-CSRF-Token}]
+
+    # Admin entry shortcut
+    RewriteRule ^admin/?$ admin.php [L]
+
+    # SPA fallback for frontend routes (keep real files, API, assets, uploads untouched)
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^(?!api/|assets/|uploads/|admin\.php).*$ index.php [L,QSA]
+</IfModule>
