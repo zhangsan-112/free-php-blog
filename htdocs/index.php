@@ -32,11 +32,6 @@ function asset_v(string $rel): string {
 
   <!-- 顶部悬浮 HUD 导航栏 -->
   <header class="hud-topbar">
-    <div class="brand-terminal" id="brand-home-btn" title="返回首页">
-      <span class="brand-badge">&gt;_</span>
-      <span id="brand-prompt-text">root@blog:~$</span><span class="brand-cursor"></span>
-    </div>
-
     <nav class="hud-nav" aria-label="主导航">
       <a class="hud-nav-link active" data-route="home" href="#/">01.首页</a>
       <a class="hud-nav-link" data-route="archive" href="#/archive">02.归档</a>

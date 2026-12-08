@@ -522,9 +522,6 @@
   }
 
   async function boot() {
-    const brandBtn = document.getElementById('brand-home-btn');
-    if (brandBtn) brandBtn.addEventListener('click', () => (window.location.hash = '#/'));
-
     bindSearchModal();
 
     try {
@@ -536,10 +533,6 @@
       tagsCache = tagsData.tags || [];
 
       if (siteData.site_title) document.title = siteData.site_title + ' // Cyber HUD';
-      const promptEl = document.getElementById('brand-prompt-text');
-      if (promptEl && siteData.terminal_prompt) {
-        promptEl.textContent = siteData.terminal_prompt.replace(/\s*_$/, '');
-      }
 
       await CyberTheme.init(siteData.theme_default);
       CyberPlayer.init();
